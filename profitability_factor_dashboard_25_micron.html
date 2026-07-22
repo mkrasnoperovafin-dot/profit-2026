@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Дашборд потери рентабельности · 25 Микрон</title>
+  <style>
+    :root {
+      --bg: #f3f6f8;
+      --ink: #17202a;
+      --muted: #667085;
+      --panel: #fff;
+      --line: #d8e0e8;
+      --dark: #111827;
+      --blue: #245d96;
+      --green: #14835d;
+      --red: #c13d3a;
+      --amber: #b7791f;
+      --teal: #177981;
+      --violet: #695ca3;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: Arial, Helvetica, sans-serif; letter-spacing: 0; }
+    header { background: var(--dark); color: #fff; padding: 18px 28px; border-bottom: 4px solid var(--green); }
+    h1 { margin: 0 0 6px; font-size: 23px; line-height: 1.2; }
+    .sub { color: #cbd5e1; font-size: 13px; }
+    .bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 28px; background: #e9eef4; border-bottom: 1px solid var(--line); }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; }
+    button, select { font: inherit; }
+    .tab { border: 1px solid var(--line); background: #f8fafc; color: #344054; padding: 9px 13px; border-radius: 6px; cursor: pointer; font-weight: 700; white-space: nowrap; }
+    .tab.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+    .filters { display: flex; gap: 8px; align-items: center; color: #475467; font-size: 13px; }
+    select { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; background: #fff; color: var(--ink); }
+    main { max-width: 1480px; margin: 0 auto; padding: 20px 28px 34px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .kpis { display: grid; grid-template-columns: repeat(6, minmax(145px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 9px 24px rgba(31,41,55,.07); }
+    .kpi { padding: 13px; min-height: 104px; }
+    .kpi .label { color: var(--muted); text-transform: uppercase; font-size: 11px; font-weight: 800; margin-bottom: 7px; }
+    .kpi .value { font-size: 24px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+    .kpi .note { color: var(--muted); font-size: 12px; margin-top: 7px; line-height: 1.25; }
+    .grid2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+    .panel { padding: 15px; min-width: 0; }
+    h2 { margin: 0 0 12px; font-size: 16px; line-height: 1.25; }
+    h3 { margin: 0 0 8px; font-size: 13px; color: #344054; }
+    .chart { min-height: 270px; }
+    svg { display: block; width: 100%; height: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: right; white-space: nowrap; vertical-align: top; }
+    th:first-child, td:first-child { text-align: left; white-space: normal; }
+    th { background: #f8fafc; color: #475467; font-size: 11.5px; font-weight: 800; }
+    .table-scroll { width: 100%; overflow-x: auto; padding-bottom: 4px; }
+    .table-scroll table { min-width: 920px; }
+    .table-scroll.compact table { min-width: 760px; }
+    .table-scroll.wide table { min-width: 1120px; }
+    .table-scroll::-webkit-scrollbar { height: 8px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #b7c3d0; border-radius: 999px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .blue { color: var(--blue); }
+    .facts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.35; }
+    .facts li { padding: 9px 10px; border-left: 4px solid var(--line); background: #f8fafc; }
+    .facts .bad { border-color: var(--red); }
+    .facts .good { border-color: var(--green); }
+    .facts .info { border-color: var(--blue); }
+    .facts strong { display: block; margin-bottom: 2px; }
+    .bars { display: grid; gap: 8px; }
+    .barrow { display: grid; grid-template-columns: minmax(160px, 1.1fr) 3fr 78px; gap: 10px; align-items: center; font-size: 12.5px; }
+    .track { height: 18px; background: #edf2f7; border-radius: 3px; overflow: hidden; }
+    .fill { height: 100%; background: var(--blue); }
+    .fill.red { background: var(--red); }
+    .fill.green { background: var(--green); }
+    .fill.amber { background: var(--amber); }
+    .fill.teal { background: var(--teal); }
+    .matrix { display: grid; grid-template-columns: 145px repeat(6, 1fr); gap: 3px; font-size: 12px; }
+    .cell { padding: 8px 6px; background: #f8fafc; text-align: center; border-radius: 3px; min-height: 30px; }
+    .cell.head { background: #e8eef5; font-weight: 800; color: #475467; }
+    .cell.neg1 { background: #fdecec; color: #9f2525; }
+    .cell.neg2 { background: #f8cccc; color: #8c1f1f; font-weight: 800; }
+    .cell.pos1 { background: #e8f6ef; color: #147252; }
+    .cell.pos2 { background: #ccebdc; color: #0f5d42; font-weight: 800; }
+    .entity-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+    .entity-card { background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 9px 24px rgba(31,41,55,.07); padding: 15px; }
+    .entity-card h2 { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .badge { display: inline-block; border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: 800; color: #fff; }
+    .badge.good { background: var(--green); }
+    .badge.bad { background: var(--red); }
+    .entity-metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .entity-metric { background: #f8fafc; border: 1px solid var(--line); border-radius: 5px; padding: 9px; }
+    .entity-metric span { display: block; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 4px; }
+    .entity-metric b { font-size: 18px; }
+    .bep-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .bep-box { border: 1px solid var(--line); background: #f8fafc; border-radius: 6px; padding: 11px; }
+    .bep-box span { display: block; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 5px; }
+    .bep-box b { font-size: 20px; }
+    #entities .grid2 { grid-template-columns: 1fr; }
+    #entities .panel { overflow-x: auto; }
+    #entities table { table-layout: auto; font-size: 12px; }
+    #entities th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
+    #entities td { white-space: nowrap; }
+    #entities td:first-child { white-space: normal; min-width: 92px; }
+    @media (max-width: 1180px) { .kpis { grid-template-columns: repeat(3, 1fr); } .grid2, .grid3, .entity-cards { grid-template-columns: 1fr; } .bep-grid { grid-template-columns: repeat(2, 1fr); } .bar { align-items: stretch; flex-direction: column; } }
+    @media (max-width: 720px) { header, .bar, main { padding-left: 14px; padding-right: 14px; } .kpis { grid-template-columns: 1fr; } .filters { flex-wrap: wrap; } .barrow { grid-template-columns: 1fr; gap: 4px; } .matrix { grid-template-columns: 95px repeat(6, 1fr); font-size: 10.5px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Дашборд потери рентабельности · ГК 25 Микрон</h1>
+    <div class="sub">Цель: факторно объяснить падение прибыли 2026 к 2025 и найти точки управленческого воздействия</div>
+  </header>
+  <div class="bar">
+    <nav class="tabs">
+      <button class="tab active" data-page="summary">Экран CFO</button>
+      <button class="tab" data-page="waterfall">Факторная прибыль</button>
+      <button class="tab" data-page="costs">Затраты</button>
+      <button class="tab" data-page="cash">Прибыль vs деньги</button>
+      <button class="tab" data-page="entities">Юрлица</button>
+    </nav>
+    <div class="filters">
+      <span>Период</span>
+      <select id="period">
+        <option value="all">6 месяцев</option>
+        <option value="0">Январь</option>
+        <option value="1">Февраль</option>
+        <option value="2">Март</option>
+        <option value="3">Апрель</option>
+        <option value="4">Май</option>
+        <option value="5">Июнь</option>
+      </select>
+    </div>
+  </div>
+
+  <main>
+    <section id="summary" class="page active">
+      <div id="kpis" class="kpis"></div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>2026: выручка, EBITDA, чистая прибыль</h2>
+          <div id="profitLine" class="chart"></div>
+        </div>
+        <div class="panel">
+          <h2>Главные причины ухудшения к 2025</h2>
+          <div id="deteriorationBars" class="bars"></div>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="panel">
+          <h2>Точки потери рентабельности</h2>
+          <ul class="facts">
+            <li class="bad"><strong>Металл</strong>Доля выросла с 44,7% до 54,2% выручки. Ухудшение: +9,5 п.п.; сумма: +42,0 млн.</li>
+            <li class="bad"><strong>Косвенные расходы</strong>Доля выросла с 14,0% до 17,2% выручки: +14,7 млн.</li>
+            <li class="bad"><strong>Маржа</strong>Маржинальный доход упал на 90,3 млн, быстрее выручки: -21,8% против -7,6%.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h2>Пороговые KPI</h2>
+          <table>
+            <tbody>
+              <tr><td>Целевая доля металла</td><td>≤ 50,0%</td><td class="neg">факт 54,2%</td></tr>
+              <tr><td>Целевая EBITDA margin</td><td>≥ 13,3%</td><td class="neg">факт 2,3%</td></tr>
+              <tr><td>Косвенные / выручка</td><td>≤ 15,0%</td><td class="neg">факт 17,2%</td></tr>
+              <tr><td>Cash conversion</td><td>≥ 80%</td><td class="neg">факт 39%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Решения</h2>
+          <ul class="facts">
+            <li class="info"><strong>Ценообразование</strong>Запретить заказ без расчета маржи и лимита доли металла.</li>
+            <li class="info"><strong>Производство</strong>Разделить эффект цены ресурса и перерасхода нормы.</li>
+            <li class="info"><strong>Коммерция</strong>Комиссии платить от маржинального дохода, не от выручки.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="waterfall" class="page">
+      <div class="grid2">
+        <div class="panel">
+          <h2>Waterfall EBITDA: 2025 → 2026</h2>
+          <div id="ebitdaWaterfall" class="chart"></div>
+        </div>
+        <div class="panel">
+          <h2>Waterfall чистой прибыли: 2025 → 2026</h2>
+          <div id="netWaterfall" class="chart"></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Матрица факторов по месяцам, млн руб.</h2>
+          <div id="factorMatrix" class="matrix"></div>
+        </div>
+        <div class="panel">
+          <h2>Факторная таблица</h2>
+          <table>
+            <thead><tr><th>Фактор</th><th>Тип</th><th>Влияние</th><th>Действие</th></tr></thead>
+            <tbody id="factorTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="costs" class="page">
+      <div class="grid2">
+        <div class="panel">
+          <h2>Динамика расходов 2026</h2>
+          <div id="costLine" class="chart"></div>
+        </div>
+        <div class="panel">
+          <h2>Материальные затраты: металл, химия, электричество</h2>
+          <div id="materialsLine" class="chart"></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Структура затрат по месяцам</h2>
+          <table>
+            <thead><tr><th>Статья</th><th>Янв</th><th>Фев</th><th>Мар</th><th>Апр</th><th>Май</th><th>Июн</th></tr></thead>
+            <tbody id="costShareTable"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Аномалии роста</h2>
+          <table>
+            <thead><tr><th>Статья</th><th>Период</th><th>Рост затрат</th><th>Рост выручки</th><th>Δ млн</th></tr></thead>
+            <tbody id="anomalyTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="cash" class="page">
+      <div class="grid2">
+        <div class="panel">
+          <h2>Начисленная прибыль vs реальный денежный поток</h2>
+          <div id="cashProfitLine" class="chart"></div>
+        </div>
+        <div class="panel">
+          <h2>Cash Bridge: EBITDA → OCF</h2>
+          <div id="cashBridge" class="chart"></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Кассовые разрывы</h2>
+          <table>
+            <thead><tr><th>Месяц</th><th>EBITDA</th><th>ЧП</th><th>OCF</th><th>OCF - EBITDA</th><th>Причина</th></tr></thead>
+            <tbody id="cashGapTable"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Контроль ликвидности</h2>
+          <ul class="facts">
+            <li class="bad"><strong>Июнь</strong>OCF -18,3 млн при EBITDA -3,8 млн. Денежный разрыв к EBITDA: -14,5 млн.</li>
+            <li class="bad"><strong>Платежи</strong>Июньские выплаты 178,6 млн против поступлений 151,3 млн.</li>
+            <li class="info"><strong>Металл в ДДС</strong>Оплаты металла выросли с 29,0 млн в январе до 88,9 млн в июне.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="entities" class="page">
+      <div id="entityCards" class="entity-cards"></div>
+      <div class="panel" style="margin-bottom:14px">
+        <h2>Точка безубыточности по группе и юрлицам</h2>
+        <div id="bepBoxes" class="bep-grid"></div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Точка безубыточности по месяцам</h2>
+          <ul class="facts" style="margin-bottom:10px">
+            <li class="info"><strong>Формула</strong>ТБУ месяца = постоянные расходы месяца / маржинальность месяца. Постоянные = прямые постоянные + общепроизводственные + косвенные.</li>
+          </ul>
+          <table>
+            <thead>
+              <tr>
+                <th>Юрлицо</th>
+                <th>Янв</th>
+                <th>Фев</th>
+                <th>Мар</th>
+                <th>Апр</th>
+                <th>Май</th>
+                <th>Июн</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyBepTable"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Запас / дефицит к ТБУ по месяцам</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Юрлицо</th>
+                <th>Янв</th>
+                <th>Фев</th>
+                <th>Мар</th>
+                <th>Апр</th>
+                <th>Май</th>
+                <th>Июн</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyBepGapTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Юрлица: P&L 6М 2026</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Юрлицо</th>
+                <th>Выручка</th>
+                <th>Переработка</th>
+                <th>Доля металла</th>
+                <th>Валовая маржа</th>
+                <th>EBITDA</th>
+                <th>Чистая прибыль</th>
+              </tr>
+            </thead>
+            <tbody id="entityPnlTable"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Кто формирует прибыль / убыток</h2>
+          <div id="entityNetBars" class="bars"></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Сравнение 6М 2026 к 6М 2025</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Юрлицо</th>
+                <th>Выр. 2025</th>
+                <th>Выр. 2026</th>
+                <th>Δ выручки</th>
+                <th>Металл 25</th>
+                <th>Металл 26</th>
+                <th>ВМ 25</th>
+                <th>ВМ 26</th>
+                <th>Δ ЧП</th>
+              </tr>
+            </thead>
+            <tbody id="entityYoyTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Вывод по юрлицам</h2>
+        <ul class="facts">
+          <li class="good"><strong>25 Микрон</strong>Основной источник прибыли: чистая прибыль 28,6 млн. Проблема: доля металла выросла с 41,6% до 53,1%, валовая маржа упала с 31,7% до 21,5%.</li>
+          <li class="good"><strong>Алюмпорт</strong>Прибыльный, но масштаб небольшой: чистая прибыль 4,6 млн при выручке 45,5 млн. Металл занимает 67,3% выручки.</li>
+          <li class="bad"><strong>Алюмпарк</strong>Главный источник убытка: чистая прибыль -33,4 млн, EBITDA -31,7 млн. Валовая прибыль отрицательная: -6,4 млн.</li>
+          <li class="info"><strong>Переработка</strong>Для вывода ГК в ноль достаточно около 0,6-1,0 млн доп. переработки. Для вывода Алюмпарка в ноль нужно 41,7-74,5 млн доп. переработки.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const months = ["Янв","Фев","Мар","Апр","Май","Июн"];
+    const pnl = {
+      revenue: [78.2,117.0,155.2,142.9,105.5,120.1],
+      production: [63.1,99.8,125.4,102.3,86.2,102.2],
+      variable: [37.9,72.2,88.9,71.7,55.2,69.5],
+      metal: [37.7,69.6,87.8,71.4,54.2,68.8],
+      chemistry: [4.6,4.0,4.9,4.3,4.9,3.9],
+      electricity: [2.3,2.0,1.8,2.8,2.4,2.3],
+      directFixed: [24.6,26.4,35.0,29.1,29.1,31.3],
+      gross: [15.1,17.2,29.8,40.6,19.3,17.9],
+      indirect: [16.9,17.6,24.1,23.3,19.8,21.7],
+      admin: [9.9,12.5,17.5,13.3,12.5,15.4],
+      commercial: [7.0,5.0,6.7,10.0,7.3,6.4],
+      ebitda: [-1.9,-0.3,5.7,17.3,-0.5,-3.8],
+      net: [-3.4,-3.0,1.2,13.8,-2.8,-6.4]
+    };
+    const cash = {
+      begin: [82.7,84.6,63.1,61.3,74.6,101.7],
+      end: [84.6,63.1,61.3,74.6,101.7,74.8],
+      op: [18.4,1.1,32.6,29.9,18.1,-18.3],
+      total: [1.9,-21.5,-1.9,13.3,27.1,-26.9],
+      inflow: [108.4,110.8,191.9,153.0,212.0,151.3],
+      outflow: [106.7,132.5,193.9,139.9,185.0,178.6],
+      metalPay: [29.0,46.7,73.7,49.3,85.3,88.9]
+    };
+    const yoy = {
+      revenue25: 778.3, revenue26: 718.9,
+      md25: 413.7, md26: 323.5,
+      gross25: 211.9, gross26: 139.9,
+      ebitda25: 103.1, ebitda26: 16.4,
+      net25: 82.1, net26: -0.5,
+      metal25: 347.6, metal26: 389.5,
+      indirect25: 108.8, indirect26: 123.5,
+      admin25: 73.7, admin26: 81.1,
+      commercial25: 35.0, commercial26: 42.4
+    };
+    const waterfallEbitda = [
+      ["EBITDA 2025", 103.1, "total"],
+      ["Выручка: цена/объем/структура", -59.4, "bad"],
+      ["Металл: цена/норма", -42.0, "bad"],
+      ["Прочие переменные", 11.1, "good"],
+      ["Прямые постоянные", 18.0, "good"],
+      ["ОПР", 0.2, "good"],
+      ["Административные", -7.4, "bad"],
+      ["Коммерческие", -7.3, "bad"],
+      ["EBITDA 2026", 16.4, "total"]
+    ];
+    const waterfallNet = [
+      ["ЧП 2025", 82.1, "total"],
+      ["Падение EBITDA", -86.7, "bad"],
+      ["Расходы ниже EBITDA", 8.3, "good"],
+      ["Доходы/налоги/прочее", -4.2, "bad"],
+      ["ЧП 2026", -0.5, "total"]
+    ];
+    const deterioration = [
+      ["Металл", 9.5], ["Косвенные", 3.2], ["Административные", 1.8],
+      ["Коммерческие", 1.4], ["ЗП администрации", 1.3], ["ЗП коммерции", 0.9], ["Прочие комиссии", 0.5]
+    ];
+    const anomalies = [
+      ["Металл", "Янв→Фев", "84,4%", "49,6%", 31.8],
+      ["Металл", "Май→Июн", "27,0%", "13,9%", 14.6],
+      ["Коммерческие", "Мар→Апр", "50,5%", "-7,9%", 3.4],
+      ["Комиссии представителям", "Мар→Апр", "266,9%", "-7,9%", 2.7],
+      ["Материалы на участки", "Фев→Мар", "270,5%", "32,6%", 2.2],
+      ["Прочие комиссии", "Май→Июн", "69,9%", "13,9%", 1.7],
+      ["Ремонт зданий", "Фев→Мар", "391,3%", "32,6%", 1.5],
+      ["Ремонт оборудования", "Фев→Мар", "2221,7%", "32,6%", 1.3]
+    ];
+    const factorRows = [
+      ["Металл", "материалы", -42.0, "Разделить цену закупки, норму, отходы, брак"],
+      ["Выручка", "цена/объем", -59.4, "Пересчитать цены и маржу по заказам"],
+      ["Косвенные", "overhead", -14.7, "Лимит 14-15% от выручки"],
+      ["Административные", "косвенные", -7.4, "Заморозка ФОТ и необязательных расходов"],
+      ["Коммерческие", "продажи", -7.3, "Комиссии от маржинального дохода"],
+      ["Прямые постоянные", "производство", 18.0, "Сохранить экономию, не раздувать штат"]
+    ];
+    const matrix = [
+      ["Цена/объем", -33.4, 3.3, 24.8, 14.0, -48.9, -19.2],
+      ["Металл", -8.7, -22.9, -18.2, -7.0, -4.1, -9.1],
+      ["Косвенные", 11.7, -13.6, -18.6, -31.3, -22.2, -27.6],
+      ["OCF разрыв", 20.3, 1.4, 26.9, 12.6, 18.6, -14.5],
+      ["Чистая прибыль", -3.4, -3.0, 1.2, 13.8, -2.8, -6.4]
+    ];
+    const costShares = [
+      ["Металл / выручка","48,2%","59,4%","56,5%","50,0%","51,4%","57,3%"],
+      ["Химия / выручка","5,8%","3,4%","3,2%","3,0%","4,7%","3,2%"],
+      ["Электроэнергия / выручка","3,0%","1,7%","1,2%","2,0%","2,3%","1,9%"],
+      ["Косвенные / выручка","21,7%","15,0%","15,6%","16,3%","18,8%","18,1%"],
+      ["Админ / выручка","12,7%","10,7%","11,3%","9,3%","11,8%","12,8%"],
+      ["Коммерция / выручка","9,0%","4,3%","4,3%","7,0%","6,9%","5,3%"]
+    ];
+    const entities = [
+      ["25 Микрон", 618.7, 99.5, "53,1%", "21,5%", 42.6, 28.6],
+      ["Алюмпорт", 45.5, 0.0, "67,3%", "28,9%", 5.6, 4.6],
+      ["Алюмпарк", 54.7, 0.0, "55,2%", "-11,7%", -31.7, -33.4]
+    ];
+    const entityYoy = [
+      ["25 Микрон", 683.4, 618.7, -64.7, "41,6%", "53,1%", "31,7%", "21,5%", -97.4],
+      ["Алюмпорт", 66.0, 45.5, -20.5, "65,2%", "67,3%", "25,7%", "28,9%", -4.8],
+      ["Алюмпарк", 28.9, 54.7, 25.8, "70,3%", "55,2%", "-75,3%", "-11,7%", 19.8]
+    ];
+    const bep = [
+      ["ГК", 718.9, 677.7, 641.8, 41.2, 77.1],
+      ["25 Микрон", 618.7, 526.1, 556.4, 92.6, 62.3],
+      ["Алюмпорт", 45.5, 28.5, 31.5, 17.0, 14.0],
+      ["Алюмпарк", 54.7, 125.4, 129.2, -70.7, -74.5]
+    ];
+    const monthlyBep = [
+      ["ГК", 81.8, 117.9, 141.9, 108.2, 106.5, 129.2],
+      ["25 Микрон", 63.5, 94.8, 112.4, 84.7, 83.0, 91.3],
+      ["Алюмпорт", 3.3, 3.8, 4.5, 7.6, 4.6, 5.7],
+      ["Алюмпарк", 15.5, 11.4, 24.6, 14.1, 15.0, 38.8]
+    ];
+    const monthlyBepGap = [
+      ["ГК", -3.6, -0.9, 13.3, 34.7, -1.0, -9.1],
+      ["25 Микрон", 4.7, 8.6, 16.7, 45.0, 11.9, 2.1],
+      ["Алюмпорт", 2.8, 5.1, 1.7, 1.3, 2.0, 3.1],
+      ["Алюмпарк", -11.6, -6.6, -4.8, -9.8, -11.1, -20.9]
+    ];
+
+    const sum = arr => arr.reduce((a,b)=>a+b,0);
+    const pick = (arr, idx) => idx === "all" ? sum(arr) : arr[Number(idx)];
+    const fmt = v => v.toLocaleString("ru-RU", {maximumFractionDigits: 1, minimumFractionDigits: 1});
+    const cls = v => v < 0 ? "neg" : "pos";
+    const pp = v => `${fmt(v)} п.п.`;
+
+    function lineChart(el, series, minOverride = null) {
+      const w = 860, h = 300, pad = {l:46,r:16,t:20,b:34};
+      const values = series.flatMap(s => s.values);
+      const min = minOverride === null ? Math.min(0, ...values) : minOverride;
+      const max = Math.max(...values);
+      const span = max - min || 1;
+      const x = i => pad.l + i * ((w-pad.l-pad.r)/(months.length-1));
+      const y = v => pad.t + (max-v) * ((h-pad.t-pad.b)/span);
+      const colors = ["#245d96","#14835d","#c13d3a","#b7791f","#177981","#695ca3"];
+      const grid = [0,.25,.5,.75,1].map(t => {
+        const gy = pad.t + t*(h-pad.t-pad.b), val = max - t*span;
+        return `<line x1="${pad.l}" x2="${w-pad.r}" y1="${gy}" y2="${gy}" stroke="#e5eaf0"/><text x="4" y="${gy+4}" font-size="11" fill="#667085">${fmt(val)}</text>`;
+      }).join("");
+      const zero = min < 0 && max > 0 ? `<line x1="${pad.l}" x2="${w-pad.r}" y1="${y(0)}" y2="${y(0)}" stroke="#98a2b3" stroke-dasharray="4 4"/>` : "";
+      const lines = series.map((s, k) => {
+        const d = s.values.map((v,i)=>`${i ? "L":"M"}${x(i)},${y(v)}`).join(" ");
+        const dots = s.values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${colors[k]}"><title>${s.name}: ${fmt(v)}</title></circle>`).join("");
+        return `<path d="${d}" fill="none" stroke="${colors[k]}" stroke-width="3"/>${dots}`;
+      }).join("");
+      const labels = months.map((m,i)=>`<text x="${x(i)}" y="${h-9}" text-anchor="middle" font-size="12" fill="#475467">${m}</text>`).join("");
+      const legend = series.map((s,k)=>`<span style="font-size:12px;color:#475467;margin-right:12px"><i style="display:inline-block;width:10px;height:10px;background:${colors[k]};margin-right:5px"></i>${s.name}</span>`).join("");
+      el.innerHTML = `<div style="margin-bottom:5px">${legend}</div><svg viewBox="0 0 ${w} ${h}">${grid}${zero}${lines}${labels}</svg>`;
+    }
+
+    function waterfall(el, data) {
+      const w = 860, h = 300, pad = {l:42,r:14,t:18,b:62};
+      let running = data[0][1];
+      const bars = data.map((d, i) => {
+        if (i === 0 || i === data.length - 1) return {label:d[0], start:0, end:d[1], type:"total", value:d[1]};
+        const start = running;
+        running += d[1];
+        return {label:d[0], start, end:running, type:d[2], value:d[1]};
+      });
+      const vals = bars.flatMap(b => [b.start,b.end]);
+      const min = Math.min(0,...vals), max = Math.max(...vals), span = max-min || 1;
+      const bw = (w-pad.l-pad.r)/bars.length * .62;
+      const step = (w-pad.l-pad.r)/bars.length;
+      const x = i => pad.l + i*step + step*.19;
+      const y = v => pad.t + (max-v)*((h-pad.t-pad.b)/span);
+      const color = b => b.type === "total" ? "#245d96" : b.value >= 0 ? "#14835d" : "#c13d3a";
+      const grid = [0,.25,.5,.75,1].map(t => {
+        const gy = pad.t + t*(h-pad.t-pad.b), val = max - t*span;
+        return `<line x1="${pad.l}" x2="${w-pad.r}" y1="${gy}" y2="${gy}" stroke="#e5eaf0"/><text x="4" y="${gy+4}" font-size="11" fill="#667085">${fmt(val)}</text>`;
+      }).join("");
+      const rects = bars.map((b,i) => {
+        const top = Math.min(y(b.start), y(b.end));
+        const ht = Math.max(2, Math.abs(y(b.start)-y(b.end)));
+        const lab = b.label.length > 12 ? b.label.slice(0,12)+"…" : b.label;
+        return `<rect x="${x(i)}" y="${top}" width="${bw}" height="${ht}" fill="${color(b)}"><title>${b.label}: ${fmt(b.value)}</title></rect>
+          <text x="${x(i)+bw/2}" y="${top-5}" text-anchor="middle" font-size="10" fill="#475467">${fmt(b.value)}</text>
+          <text x="${x(i)+bw/2}" y="${h-39}" text-anchor="middle" font-size="10" fill="#475467" transform="rotate(-28 ${x(i)+bw/2} ${h-39})">${lab}</text>`;
+      }).join("");
+      el.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${grid}<line x1="${pad.l}" x2="${w-pad.r}" y1="${y(0)}" y2="${y(0)}" stroke="#98a2b3"/>${rects}</svg>`;
+    }
+
+    function bars(el, rows, max, suffix = "") {
+      el.innerHTML = rows.map(([name, val]) => {
+        const pct = Math.max(3, Math.min(100, Math.abs(val)/max*100));
+        const tone = val < 0 ? "red" : "green";
+        return `<div class="barrow"><div>${name}</div><div class="track"><div class="fill ${tone}" style="width:${pct}%"></div></div><div class="${val < 0 ? "neg":"pos"}">${fmt(val)}${suffix}</div></div>`;
+      }).join("");
+    }
+
+    function table(id, rows, signedCols = []) {
+      document.getElementById(id).innerHTML = rows.map(r => `<tr>${r.map((c,i) => {
+        const isNum = typeof c === "number";
+        const klass = signedCols.includes(i) && isNum ? cls(c) : "";
+        return `<td class="${klass}">${isNum ? fmt(c) : c}</td>`;
+      }).join("")}</tr>`).join("");
+    }
+
+    function matrixDraw() {
+      const el = document.getElementById("factorMatrix");
+      let html = `<div class="cell head">Фактор</div>${months.map(m=>`<div class="cell head">${m}</div>`).join("")}`;
+      matrix.forEach(row => {
+        html += `<div class="cell head">${row[0]}</div>`;
+        row.slice(1).forEach(v => {
+          const c = v <= -15 ? "neg2" : v < 0 ? "neg1" : v >= 15 ? "pos2" : v > 0 ? "pos1" : "";
+          html += `<div class="cell ${c}">${fmt(v)}</div>`;
+        });
+      });
+      el.innerHTML = html;
+    }
+
+    function renderEntityCards() {
+      document.getElementById("entityCards").innerHTML = entities.map(row => {
+        const [name, revenue, processing, metalShare, grossMargin, ebitda, net] = row;
+        const ok = net >= 0;
+        return `<div class="entity-card">
+          <h2>${name}<span class="badge ${ok ? "good" : "bad"}">${ok ? "прибыль" : "убыток"}</span></h2>
+          <div class="entity-metrics">
+            <div class="entity-metric"><span>Выручка</span><b>${fmt(revenue)}</b></div>
+            <div class="entity-metric"><span>Чистая прибыль</span><b class="${cls(net)}">${fmt(net)}</b></div>
+            <div class="entity-metric"><span>EBITDA</span><b class="${cls(ebitda)}">${fmt(ebitda)}</b></div>
+            <div class="entity-metric"><span>Переработка</span><b>${fmt(processing)}</b></div>
+            <div class="entity-metric"><span>Металл</span><b>${metalShare}</b></div>
+            <div class="entity-metric"><span>Валовая маржа</span><b>${grossMargin}</b></div>
+          </div>
+        </div>`;
+      }).join("");
+      document.getElementById("bepBoxes").innerHTML = bep.map(([name, revenue, ebitdaBep, netBep, ebitdaSafety, netSafety]) => {
+        const risk = netSafety < 0;
+        return `<div class="bep-box">
+          <span>${name}</span>
+          <b class="${risk ? "neg" : "pos"}">${fmt(netBep)}</b>
+          <div class="note">ТБУ по чистой прибыли, млн</div>
+          <div style="margin-top:8px;font-size:12px;color:#667085">выручка ${fmt(revenue)}; запас ${fmt(netSafety)} млн</div>
+        </div>`;
+      }).join("");
+    }
+
+    function renderKpis() {
+      const idx = document.getElementById("period").value;
+      const rev = pick(pnl.revenue, idx), ebitda = pick(pnl.ebitda, idx), net = pick(pnl.net, idx);
+      const metal = pick(pnl.metal, idx), indirect = pick(pnl.indirect, idx), ocf = pick(cash.op, idx);
+      const cards = [
+        ["Выручка", rev, "млн", "Факт ОПиУ"],
+        ["EBITDA", ebitda, "млн", `${fmt(ebitda/rev*100)}% от выручки`],
+        ["Чистая прибыль", net, "млн", `${fmt(net/rev*100)}% от выручки`],
+        ["Металл / выручка", metal/rev*100, "%", `металл: ${fmt(metal)} млн`],
+        ["Косвенные / выручка", indirect/rev*100, "%", `косвенные: ${fmt(indirect)} млн`],
+        ["OCF / EBITDA", ebitda ? ocf/ebitda*100 : 0, "%", `OCF: ${fmt(ocf)} млн`]
+      ];
+      document.getElementById("kpis").innerHTML = cards.map(([l,v,u,n]) => {
+        const bad = (l.includes("прибыль") || l.includes("EBITDA")) ? v < 0 : l.includes("Металл") ? v > 50 : l.includes("Косвенные") ? v > 15 : false;
+        return `<div class="kpi"><div class="label">${l}</div><div class="value ${bad ? "neg":"blue"}">${fmt(v)}${u === "%" ? "%" : ""}</div><div class="note">${n}</div></div>`;
+      }).join("");
+    }
+
+    function init() {
+      renderKpis();
+      lineChart(document.getElementById("profitLine"), [
+        {name:"Выручка", values:pnl.revenue}, {name:"EBITDA", values:pnl.ebitda}, {name:"ЧП", values:pnl.net}
+      ]);
+      bars(document.getElementById("deteriorationBars"), deterioration, 9.5, " п.п.");
+      waterfall(document.getElementById("ebitdaWaterfall"), waterfallEbitda);
+      waterfall(document.getElementById("netWaterfall"), waterfallNet);
+      matrixDraw();
+      table("factorTable", factorRows, [2]);
+      lineChart(document.getElementById("costLine"), [
+        {name:"Выручка", values:pnl.revenue}, {name:"Производственные", values:pnl.production}, {name:"Косвенные", values:pnl.indirect}, {name:"EBITDA", values:pnl.ebitda}
+      ]);
+      lineChart(document.getElementById("materialsLine"), [
+        {name:"Металл", values:pnl.metal}, {name:"Химия", values:pnl.chemistry}, {name:"Электроэнергия", values:pnl.electricity}, {name:"Оплаты металла", values:cash.metalPay}
+      ]);
+      table("costShareTable", costShares);
+      table("anomalyTable", anomalies, [4]);
+      lineChart(document.getElementById("cashProfitLine"), [
+        {name:"EBITDA", values:pnl.ebitda}, {name:"ЧП", values:pnl.net}, {name:"OCF", values:cash.op}, {name:"Чистый ДП", values:cash.total}
+      ]);
+      waterfall(document.getElementById("cashBridge"), [
+        ["EBITDA 6М", sum(pnl.ebitda), "total"],
+        ["Оборотный капитал", sum(cash.op)-sum(pnl.ebitda), "good"],
+        ["OCF 6М", sum(cash.op), "total"]
+      ]);
+      table("cashGapTable", months.map((m,i)=>[m,pnl.ebitda[i],pnl.net[i],cash.op[i],cash.op[i]-pnl.ebitda[i], cash.op[i]-pnl.ebitda[i] < 0 ? "кассовый разрыв / оплаты > прибыль" : "инкассация покрывает прибыль"]), [1,2,3,4]);
+      renderEntityCards();
+      table("monthlyBepTable", monthlyBep);
+      table("monthlyBepGapTable", monthlyBepGap, [1,2,3,4,5,6]);
+      table("entityPnlTable", entities, [5,6]);
+      bars(document.getElementById("entityNetBars"), entities.map(r => [r[0], r[6]]), 33.4);
+      table("entityYoyTable", entityYoy, [3,8]);
+    }
+
+    function activatePage(pageId) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      const tab = document.querySelector(`.tab[data-page="${pageId}"]`);
+      if (tab) tab.classList.add("active");
+      document.getElementById(pageId).classList.add("active");
+    }
+    document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => activatePage(tab.dataset.page)));
+    document.getElementById("period").addEventListener("change", renderKpis);
+    init();
+  </script>
+</body>
+</html>
